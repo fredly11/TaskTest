@@ -2,9 +2,9 @@
 
 TaskTest is a multi-tenant task management SaaS app built as a portfolio project to demonstrate practical AWS cloud engineering: Cognito auth, a serverless API, tenant-aware data access, and a static frontend on S3 + CloudFront.
 
-This repository is the **React / Vite frontend**. The AWS backend (Cognito, API Gateway, Lambda, DynamoDB, S3, CloudFront, IAM, CloudWatch) was provisioned in the AWS console. Infrastructure as Code and a deploy pipeline are not in this repo — they are listed as future work.
+This repository is the **React / Vite frontend** and the portfolio artifact. The AWS backend (Cognito, API Gateway, Lambda, DynamoDB, S3, CloudFront, IAM, CloudWatch) was provisioned in the AWS console and is **not in this repo**. Infrastructure as Code and a deploy pipeline are listed as future work, not as completed work.
 
-**Live demo:** [https://d2ti07h3wypom8.cloudfront.net](https://d2ti07h3wypom8.cloudfront.net)
+There is **no live demo**. The hosted stack was taken down on purpose to avoid ongoing AWS cost. Review this repository — architecture, frontend code, and this README — rather than a running site.
 
 ---
 
@@ -110,7 +110,7 @@ Copy `.env.example` to `.env` and fill in your own Cognito and API values. Never
 cp .env.example .env
 ```
 
-The app reads Vite `VITE_*` variables for region, Cognito pool / client IDs, and the API base URL. Some source files also have fallbacks used by the deployed demo.
+The app reads Vite `VITE_*` variables for region, Cognito pool / client IDs, and the API base URL. Some source files still contain fallbacks from when the app was hosted; they are not a live environment.
 
 ### 3. Run locally
 
