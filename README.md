@@ -1,125 +1,161 @@
-# TaskTest — AWS SaaS Task Management App
+# TaskTest — Multi-tenant SaaS task app (frontend)
 
-TaskTest is a full-stack, multi-tenant task management SaaS application built as a portfolio project to demonstrate practical AWS cloud engineering skills.
+TaskTest is a multi-tenant task management SaaS app built as a portfolio project to demonstrate practical AWS cloud engineering: Cognito auth, a serverless API, tenant-aware data access, and a static frontend on S3 + CloudFront.
 
-It supports user authentication, team collaboration, personal and team lists, and task workflows with proper role-based access controls.
+This repository is the **React / Vite frontend**. The AWS backend (Cognito, API Gateway, Lambda, DynamoDB, S3, CloudFront, IAM, CloudWatch) was provisioned in the AWS console. Infrastructure as Code and a deploy pipeline are not in this repo — they are listed as future work.
 
-**Live Demo**: [Add your CloudFront URL here]
+**Live demo:** [https://d2ti07h3wypom8.cloudfront.net](https://d2ti07h3wypom8.cloudfront.net)
 
 ---
 
 ## Architecture
 
 <div align="center">
-  <img src="Architecture.png" alt="TaskTest SaaS Architecture Diagram" width="850">
+  <img src="images/Architecture.png" alt="TaskTest SaaS Architecture Diagram" width="850">
 </div>
 
-**High-level serverless architecture**:
-- **Frontend**: Static React app hosted on Amazon S3 with CloudFront CDN for global low-latency delivery
-- **Authentication**: Amazon Cognito
-- **Backend**: API Gateway + AWS Lambda
-- **Database**: Amazon DynamoDB (with tenant isolation)
-- **Security**: IAM least-privilege roles, token-based authorization
+**High-level serverless architecture:**
+
+- **Frontend:** Static React app hosted on Amazon S3, delivered through CloudFront
+- **Authentication:** Amazon Cognito (hosted UI / OAuth code flow, protected routes)
+- **Backend:** Amazon API Gateway + AWS Lambda (not in this repository)
+- **Database:** Amazon DynamoDB with tenant isolation at the application layer
+- **Security:** IAM least-privilege roles and bearer-token authorization on API calls
+
+The browser talks to Cognito for sign-in and to API Gateway for teams, lists, and tasks. Lambda enforces tenant scoping and writes to DynamoDB. CloudFront serves the SPA and handles the OAuth callback path.
+
+---
+
+## What this repo contains
+
+| In this repo | Not in this repo |
+| --- | --- |
+| React (Vite) UI, routing, auth context, API client | Lambda function code |
+| Cognito redirect / logout URL helpers | API Gateway, DynamoDB, IAM definitions |
+| Architecture diagram and local-dev docs | Terraform / CloudFormation / CDK |
+| Frontend `npm ci && npm run build` CI | AWS deploy secrets or a deploy pipeline |
+
+The backend was built in the AWS console. Recreating the stack from this repo alone is not possible.
 
 ---
 
 ## Why this project
 
-This project showcases my ability to:
-- Design and implement a secure, multi-tenant SaaS application on AWS
-- Build a modern React frontend with clean service layers
-- Integrate AWS Cognito authentication and authorization flows
-- Develop API-driven features using Lambda, API Gateway, and DynamoDB
-- Handle real-world challenges like tenant scoping, auth edge cases, and permission enforcement
+This project shows how I:
+
+- Design a secure, multi-tenant SaaS shape on AWS (teams vs personal lists, tenant-aware API calls)
+- Build a React frontend with a service layer instead of scattering `fetch` calls in pages
+- Integrate Cognito sign-up / sign-in, OAuth callback handling, and protected routes
+- Call a serverless API (API Gateway + Lambda + DynamoDB) with token-based auth
+- Work through real auth edge cases (expired tokens, 401 handling, logout against the Cognito hosted UI)
 
 ---
 
-## Core Features
+## Core features
 
-- **Authentication** — Cognito sign-up/sign-in with OAuth callback and protected routes
-- **Team Management** — Create teams, invite members, owner/member permission model
-- **List Management** — Personal and team lists with tenant-aware filtering
-- **Task Management** — CRUD operations on tasks with real-time updates to DynamoDB
+- **Authentication** — Cognito sign-up / sign-in, OAuth callback, JWT stored in the browser, sign-out through the Cognito logout endpoint
+- **Team management** — Create teams, list membership, invite / remove members (owner vs member is enforced on the API)
+- **List management** — Personal and team lists, filtered by `teamId` / `tenantId`
+- **Task management** — Create, read, and update tasks on a list
+
+Marketing pages (`/features`, `/pricing`, `/contact`) are part of the SPA shell. The working product surface is auth + teams + lists + tasks.
 
 ---
 
-## Tech Stack
+## Tech stack
 
-### Frontend
-- React (Vite)
+### Frontend (this repo)
+
+- React 18 + Vite
 - React Router
-- Context API for auth state
-- Service layer for API calls
+- Context API for auth / session
+- Service layer for API and registration calls
 
-### AWS Backend
-- Amazon Cognito (authentication & user management)
-- Amazon API Gateway (REST API)
-- AWS Lambda (business logic)
-- Amazon DynamoDB (NoSQL data store)
-- Amazon S3 + CloudFront (static hosting & CDN)
+### AWS backend (console-provisioned, not in this repo)
 
-**Additional AWS Services**:
+- Amazon Cognito
+- Amazon API Gateway (REST)
+- AWS Lambda
+- Amazon DynamoDB
+- Amazon S3 + CloudFront
 - IAM (least-privilege roles)
-- CloudWatch (monitoring & basic alarms)
+- CloudWatch (logs and basic alarms)
 
 ---
 
-## Architecture Highlights & Decisions
+## Architecture highlights
 
-- **Serverless-first** design using S3 + CloudFront for the frontend to minimize cost and operational overhead while providing excellent global performance.
-- **Tenant isolation** enforced at the application level in Lambda functions and DynamoDB access patterns.
-- **Security**: Cognito for auth, IAM roles with least privilege, and token validation on all API calls.
-- **Scalability**: The architecture automatically scales with demand thanks to serverless components.
-- Aligned with key **AWS Well-Architected Framework** pillars (Security, Reliability, Cost Optimization).
+- **Serverless-first:** S3 + CloudFront for the UI keeps cost and ops low and gets a global CDN for free-tier-friendly hosting.
+- **Tenant isolation:** The UI always sends tenant / team scope on list and task requests. Isolation is enforced in Lambda and DynamoDB access patterns, not only in the browser.
+- **Security:** Cognito issues tokens; the frontend sends `Authorization: Bearer <idToken>` on API calls; a 401 clears local tokens and returns the user to sign-in.
+- **Scalability:** API Gateway, Lambda, DynamoDB, and CloudFront scale without a standing server.
+
+Aligned with AWS Well-Architected pillars that this design actually touches: **Security**, **Reliability**, and **Cost Optimization**.
 
 ---
 
-## Local Development
+## Local development
 
 ### 1. Install dependencies
 
+```bash
 npm install
-
+```
 
 ### 2. Configure environment variables
-Create .env in the root:
-envVITE_API_URL=https://your-api-id.execute-api.region.amazonaws.com/dev
-VITE_COGNITO_DOMAIN=https://your-domain.auth.region.amazoncognito.com
-VITE_CLIENT_ID=your_cognito_app_client_id
+
+Copy `.env.example` to `.env` and fill in your own Cognito and API values. Never commit `.env`.
+
+```bash
+cp .env.example .env
+```
+
+The app reads Vite `VITE_*` variables for region, Cognito pool / client IDs, and the API base URL. Some source files also have fallbacks used by the deployed demo.
 
 ### 3. Run locally
+
+```bash
 npm run dev
+```
 
-### 4. Build for production
+The Vite dev server listens on port 5173. Cognito redirect URIs for localhost are `http://localhost:5173/callback`.
+
+### 4. Production build
+
+```bash
 npm run build
+```
 
-### Project Structure
+Output is written to `dist/` (gitignored). Host that folder on S3 behind CloudFront.
 
-src/pages/ — Route-level components
-src/components/ — Reusable UI elements
-src/services/ — API and auth service layers
-src/contexts/ — React context for auth/session
-src/lib/ — Cognito configuration helpers
+---
 
+## Project structure
 
-### Portfolio Highlights
+```
+src/pages/       Route-level screens (home, teams, lists, auth, marketing)
+src/components/  Shared UI (navbar, footer, list form)
+src/services/    API and registration clients
+src/contexts/    Auth / session context
+src/lib/         Cognito URL helpers (and an unused Amplify config stub)
+images/          Architecture diagram
+```
 
-Implemented realistic multi-tenant SaaS patterns with team/personal scopes
-Handled complex auth and authorization flows across frontend and backend
-Focused on clean code, separation of concerns, and production-like error handling
-Stayed within AWS Free Tier limits through serverless design
+---
 
+## Future work (not done)
 
-### Future Enhancements
+- Infrastructure as Code (Terraform, CloudFormation, or CDK) for the console-built backend
+- GitHub Actions that deploy to S3 / CloudFront (this repo only CI-builds the frontend)
+- Real-time updates (AppSync or WebSockets)
+- Automated tests and richer CloudWatch dashboards
 
-Infrastructure as Code (Terraform / CloudFormation)
-CI/CD pipeline with GitHub Actions
-Real-time features with AWS AppSync / WebSockets
-Advanced monitoring dashboards and automated testing
+---
 
+## Author
 
-### Author
-Built by William Buechele as a portfolio project to demonstrate practical AWS SaaS cloud engineering skills.
-github.com/fredly11 | https://www.linkedin.com/in/william-buechele/
+**William Buechele** — portfolio project for AWS SaaS / cloud engineering.
 
-
+- Site: [williambuechele.com](https://williambuechele.com)
+- GitHub: [github.com/fredly11](https://github.com/fredly11)
+- LinkedIn: [linkedin.com/in/william-buechele](https://www.linkedin.com/in/william-buechele)
